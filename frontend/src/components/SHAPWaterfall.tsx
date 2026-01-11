@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { fetchShapWaterfallAll, ShapWaterfallAllResponse } from "@/app/api/api";
+import { ShapWaterfallAllResponse } from "@/app/api/api";
 import { Loader2, BarChart3, AlertCircle, Eye, EyeOff } from "lucide-react";
+import { demoProfileData } from "@/data/demo-profile-data";
 
 interface SHAPWaterfallProps {
   inputData: Record<string, string | number>;
@@ -33,16 +34,37 @@ export function SHAPWaterfall({ inputData, predictions }: SHAPWaterfallProps) {
     setWaterfallData(null);
 
     try {
-      const result = await fetchShapWaterfallAll(inputData);
+      // Check if the input data matches the demo profile
+      const isDemoProfile = JSON.stringify(inputData) === JSON.stringify(demoProfileData.formData);
       
-      if (result.error) {
-        setError(result.error);
-      } else {
-        setWaterfallData(result);
-        // Expand all models by default
-        setExpandedModels(new Set(Object.keys(result.waterfall_plots)));
+      if (!isDemoProfile) {
+        setError('O simulador foi descontinuado. Apenas o perfil de demonstração está disponível.');
+        setIsLoading(false);
+        return;
       }
-    } catch {
+
+      // Use local demo profile data instead of API call
+      // Simulate API delay for better UX
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // Check if SHAP data is available (not empty strings)
+      const hasShapData = Object.values(demoProfileData.shapWaterfallPlots).some(plot => plot !== "");
+      
+      if (!hasShapData) {
+        setError('Os dados SHAP para o perfil de demonstração ainda não estão disponíveis. Por favor, preencha os dados SHAP em demo-profile-data.ts');
+        setIsLoading(false);
+        return;
+      }
+
+      // Use local SHAP waterfall data
+      const result: ShapWaterfallAllResponse = {
+        waterfall_plots: demoProfileData.shapWaterfallPlots,
+      };
+      
+      setWaterfallData(result);
+      // Expand all models by default
+      setExpandedModels(new Set(Object.keys(result.waterfall_plots)));
+    } catch (err) {
       setError('Erro ao gerar explicações SHAP');
     } finally {
       setIsLoading(false);

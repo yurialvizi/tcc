@@ -11,6 +11,8 @@ import {
 import { PredictorForm } from "@/components/PredictorForm";
 import { PredictionResults } from "@/components/PredictionResults";
 import { SHAPWaterfall } from "@/components/SHAPWaterfall";
+import { AlertTriangle } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 
 export default function SimulatorPage() {
   const [results, setResults] = useState<Record<string, string> | { error: string } | null>(null);
@@ -32,6 +34,25 @@ export default function SimulatorPage() {
         </header>
         
         <div className="flex flex-1 flex-col gap-8 p-4 pt-0 overflow-y-auto">
+          {/* Deprecation Notice */}
+          <Card className="border-amber-500 bg-amber-50 dark:bg-amber-950/20">
+            <CardContent className="pt-1">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-500 flex-shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <h3 className="font-semibold text-amber-900 dark:text-amber-100 mb-1">
+                    Simulador Descontinuado
+                  </h3>
+                  <p className="text-sm text-amber-800 dark:text-amber-200">
+                    O simulador de crédito foi descontinuado. 
+                    A funcionalidade de predição a partir de valores do formulário não está mais disponível.
+                    No entanto, um perfil de demonstração permanece disponível para ilustrar o comportamento 
+                    do simulador.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
           <div className="space-y-4">
             <div className="rounded-lg bg-muted/30 ">

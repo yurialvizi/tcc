@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +20,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { FormData, predefinedProfiles } from "@/data/profiles";
-import API_CONFIG from "@/lib/api-config";
+import { demoProfileData } from "@/data/demo-profile-data";
 
 
 const initialFormData: FormData = {
@@ -63,6 +63,16 @@ export function PredictorForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [selectedProfile, setSelectedProfile] = useState<string>("");
 
+  // // Auto-select demo profile on mount
+  // useEffect(() => {
+  //   const profile = predefinedProfiles.find((p) => p.id === demoProfileData.id);
+  //   if (profile) {
+  //     // Create a new object to ensure React detects the change
+  //     setFormData({ ...profile.formData });
+  //     setSelectedProfile(profile.id);
+  //   }
+  // }, []);
+
   const handleInputChange = (field: keyof FormData, value: string | number) => {
     setFormData((prev) => ({
       ...prev,
@@ -81,14 +91,15 @@ export function PredictorForm({
 
   const handleProfileSelect = (profileId: string) => {
     if (profileId === "no-profile") {
-      setFormData(initialFormData);
+      setFormData({ ...initialFormData });
       setSelectedProfile("");
       // Clear all errors when no profile is selected
       setErrors({});
     } else {
       const profile = predefinedProfiles.find((p) => p.id === profileId);
       if (profile) {
-        setFormData(profile.formData);
+        // Create a new object to ensure React detects the change
+        setFormData({ ...profile.formData });
         setSelectedProfile(profileId);
         // Clear all errors when profile is selected
         setErrors({});
@@ -172,6 +183,12 @@ export function PredictorForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Simulator is deprecated - only allow demo profile
+    if (selectedProfile !== demoProfileData.id) {
+      onResultsChange({ error: "O simulador foi descontinuado. Apenas o perfil de demonstração está disponível." });
+      return;
+    }
+
     // Validate form before submission
     if (!validateForm()) {
       return;
@@ -183,20 +200,11 @@ export function PredictorForm({
       // Pass input data to parent for SHAP visualization
       onInputDataChange(formData);
 
-      const response = await fetch(`${API_CONFIG.SHAP_BASE_URL}/predict`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
-      }
-
-      const predictionResults = await response.json();
-      onResultsChange(predictionResults);
+      // Use local demo profile data instead of API call
+      // Simulate API delay for better UX
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      onResultsChange(demoProfileData.predictions);
     } catch (error) {
       if (process.env.NODE_ENV === 'development') {
         console.error("Error making prediction:", error);
@@ -214,11 +222,14 @@ export function PredictorForm({
         <div className="space-y-4">
           <h3 className="text-lg font-medium">Selecionar Perfil</h3>
           <p className="text-sm text-gray-400">
-            Escolha um perfil predefinido para preencher automaticamente o
-            formulário, ou preencha manualmente.
+            O simulador foi descontinuado. Apenas o perfil de demonstração 
+            está disponível para ilustrar o comportamento do sistema.
           </p>
 
-          <Select value={selectedProfile} onValueChange={handleProfileSelect}>
+          <Select 
+            value={selectedProfile} 
+            onValueChange={handleProfileSelect}
+          >
              <SelectTrigger className="w-100 h-auto min-h-20">
                {selectedProfile ? (
                  (() => {
@@ -278,55 +289,37 @@ export function PredictorForm({
                )}
              </SelectTrigger>
             <SelectContent className="w-100 max-w-none">
-              <SelectItem key="no-profile" value="no-profile" className="p-0">
-                <div className="flex items-center p-3 w-full h-20 hover:bg-gray-50">
-                  <Avatar className="h-10 w-10 mr-3 flex-shrink-0">
-                    <AvatarFallback className="bg-gray-100 text-gray-600">
-                      <User className="h-5 w-5" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex flex-col flex-1 min-w-0">
-                    <span className="font-medium text-xs">
-                      Sem Perfil
-                    </span>
-                    <span className="text-xs text-gray-500">
-                      Preenchimento manual
-                    </span>
-                    <span className="text-xs text-gray-400 leading-tight">
-                      Preencha todos os campos manualmente
-                    </span>
-                  </div>
-                </div>
-              </SelectItem>
-              {predefinedProfiles.map((profile) => (
-                <SelectItem key={profile.id} value={profile.id} className="p-0">
-                  <div className="flex items-center p-3 w-full h-20 hover:bg-gray-50">
-                    <Avatar className="h-10 w-10 mr-3 flex-shrink-0">
-                       {profile.photo ? (
-                         <AvatarImage 
-                           src={profile.photo} 
-                           alt={profile.name}
-                           className="object-contain"
-                         />
-                       ) : null}
-                      <AvatarFallback className="bg-blue-100 text-blue-600">
-                        <User className="h-5 w-5" />
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col flex-1 min-w-0">
-                      <span className="font-medium text-xs">
-                        {profile.name}
-                      </span>
-                      <span className="text-xs text-gray-500">
-                        {profile.age} anos
-                      </span>
-                      <span className="text-xs text-gray-400 leading-tight">
-                        {profile.description}
-                      </span>
+              {predefinedProfiles
+                .filter(profile => profile.id === demoProfileData.id)
+                .map((profile) => (
+                  <SelectItem key={profile.id} value={profile.id} className="p-0">
+                    <div className="flex items-center p-3 w-full h-20 hover:bg-gray-50">
+                      <Avatar className="h-10 w-10 mr-3 flex-shrink-0">
+                         {profile.photo ? (
+                           <AvatarImage 
+                             src={profile.photo} 
+                             alt={profile.name}
+                             className="object-contain"
+                           />
+                         ) : null}
+                        <AvatarFallback className="bg-blue-100 text-blue-600">
+                          <User className="h-5 w-5" />
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex flex-col flex-1 min-w-0">
+                        <span className="font-medium text-xs">
+                          {profile.name}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          {profile.age} anos
+                        </span>
+                        <span className="text-xs text-gray-400 leading-tight">
+                          {profile.description}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </SelectItem>
-              ))}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         </div>
@@ -339,10 +332,12 @@ export function PredictorForm({
             <div >
               <Label  htmlFor="sex">Sexo</Label>
               <Select
-                value={formData.sex}
+                key={`sex-${selectedProfile}`}
+                value={formData.sex || ""}
                 onValueChange={(value) => handleInputChange("sex", value)}
+                disabled={true}
               >
-                <SelectTrigger className={(errors.sex ? "border-red-500" : "") + " mt-2"}>
+                <SelectTrigger className={(errors.sex ? "border-red-500" : "") + " mt-2"} disabled={true}>
                   <SelectValue placeholder="Selecione o sexo" />
                 </SelectTrigger>
                 <SelectContent>
@@ -366,6 +361,7 @@ export function PredictorForm({
                 }
                 placeholder="Digite a idade"
                 className={(errors.age ? "border-red-500" : "") + " mt-2"}
+                disabled={true}
               />
               {errors.age && (
                 <p className="text-sm text-red-500 mt-1">{errors.age}</p>
@@ -377,12 +373,14 @@ export function PredictorForm({
             <div>
               <Label htmlFor="marrital_status">Estado Civil</Label>
               <Select
-                value={formData.marrital_status}
+                key={`marrital_status-${selectedProfile}`}
+                value={formData.marrital_status || ""}
                 onValueChange={(value) =>
                   handleInputChange("marrital_status", value)
                 }
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione o estado civil" />
                 </SelectTrigger>
                 <SelectContent>
@@ -409,6 +407,7 @@ export function PredictorForm({
                 }
                 placeholder="Número de dependentes"
                 className="mt-2"
+                disabled={true}
               />
             </div>
           </div>
@@ -422,10 +421,12 @@ export function PredictorForm({
             <div>
               <Label htmlFor="job">Tipo de Emprego</Label>
               <Select
-                value={formData.job}
+                key={`job-${selectedProfile}`}
+                value={formData.job || ""}
                 onValueChange={(value) => handleInputChange("job", value)}
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione o tipo de emprego" />
                 </SelectTrigger>
                 <SelectContent>
@@ -448,12 +449,14 @@ export function PredictorForm({
                 Tempo no Emprego Atual
               </Label>
               <Select
-                value={formData.present_employee_since}
+                key={`present_employee_since-${selectedProfile}`}
+                value={formData.present_employee_since || ""}
                 onValueChange={(value) =>
                   handleInputChange("present_employee_since", value)
                 }
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione o tempo" />
                 </SelectTrigger>
                 <SelectContent>
@@ -471,12 +474,14 @@ export function PredictorForm({
             <div>
               <Label htmlFor="foreign_worker">Trabalhador Estrangeiro</Label>
               <Select
+                key={`foreign_worker-${selectedProfile}`}
                 value={formData.foreign_worker.toString()}
                 onValueChange={(value) =>
                   handleInputChange("foreign_worker", parseInt(value))
                 }
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
@@ -489,12 +494,14 @@ export function PredictorForm({
             <div>
               <Label htmlFor="telephone">Telefone</Label>
               <Select
+                key={`telephone-${selectedProfile}`}
                 value={formData.telephone.toString()}
                 onValueChange={(value) =>
                   handleInputChange("telephone", parseInt(value))
                 }
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
@@ -514,10 +521,12 @@ export function PredictorForm({
             <div>
               <Label htmlFor="housing">Tipo de Moradia</Label>
               <Select
-                value={formData.housing}
+                key={`housing-${selectedProfile}`}
+                value={formData.housing || ""}
                 onValueChange={(value) => handleInputChange("housing", value)}
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione o tipo" />
                 </SelectTrigger>
                 <SelectContent>
@@ -544,6 +553,7 @@ export function PredictorForm({
                 }
                 placeholder="Anos na residência atual"
                 className="mt-2"
+                disabled={true}
               />
             </div>
           </div>
@@ -564,10 +574,12 @@ export function PredictorForm({
               </Tooltip>
             </div>
             <Select
-              value={formData.property}
+              key={`property-${selectedProfile}`}
+              value={formData.property || ""}
               onValueChange={(value) => handleInputChange("property", value)}
+              disabled={true}
             >
-              <SelectTrigger className="mt-2">
+              <SelectTrigger className="mt-2" disabled={true}>
                 <SelectValue placeholder="Selecione a propriedade" />
               </SelectTrigger>
               <SelectContent>
@@ -592,12 +604,14 @@ export function PredictorForm({
             <div>
               <Label htmlFor="checking_account">Conta Corrente</Label>
               <Select
-                value={formData.checking_account}
+                key={`checking_account-${selectedProfile}`}
+                value={formData.checking_account || ""}
                 onValueChange={(value) =>
                   handleInputChange("checking_account", value)
                 }
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
@@ -614,10 +628,12 @@ export function PredictorForm({
             <div>
               <Label htmlFor="savings">Poupança</Label>
               <Select
-                value={formData.savings}
+                key={`savings-${selectedProfile}`}
+                value={formData.savings || ""}
                 onValueChange={(value) => handleInputChange("savings", value)}
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
@@ -659,6 +675,7 @@ export function PredictorForm({
                 }
                 placeholder="Valor em DM"
                 className={(errors.credit_amount ? "border-red-500" : ""  ) + " mt-2"}
+                disabled={true}
               />
               {errors.credit_amount && (
                 <p className="text-sm text-red-500 mt-1">
@@ -691,6 +708,7 @@ export function PredictorForm({
                 }
                 placeholder="Duração em meses"
                 className="mt-2"
+                disabled={true}
               />
             </div>
           </div>
@@ -725,6 +743,7 @@ export function PredictorForm({
                 }
                 placeholder="Histórico de crédito"
                 className={(errors.credit_history ? "border-red-500" : "") + " mt-2"}
+                disabled={true}
               />
               {errors.credit_history && (
                 <p className="text-sm text-red-500 mt-1">
@@ -760,6 +779,7 @@ export function PredictorForm({
                 }
                 placeholder="Número de créditos"
                 className="mt-2"
+                disabled={true}
               />
             </div>
           </div>
@@ -773,10 +793,12 @@ export function PredictorForm({
             <div>
               <Label htmlFor="purpose">Finalidade do Crédito</Label>
               <Select
-                value={formData.purpose}
+                key={`purpose-${selectedProfile}`}
+                value={formData.purpose || ""}
                 onValueChange={(value) => handleInputChange("purpose", value)}
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione a finalidade" />
                 </SelectTrigger>
                 <SelectContent>
@@ -803,12 +825,14 @@ export function PredictorForm({
             <div>
               <Label htmlFor="guarantors">Fiadores</Label>
               <Select
-                value={formData.guarantors}
+                key={`guarantors-${selectedProfile}`}
+                value={formData.guarantors || ""}
                 onValueChange={(value) =>
                   handleInputChange("guarantors", value)
                 }
+                disabled={true}
               >
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" disabled={true}>
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
@@ -838,12 +862,14 @@ export function PredictorForm({
               </Tooltip>
             </div>
             <Select
-              value={formData.other_installment_plans}
+              key={`other_installment_plans-${selectedProfile}`}
+              value={formData.other_installment_plans || ""}
               onValueChange={(value) =>
                 handleInputChange("other_installment_plans", value)
               }
+              disabled={true}
             >
-              <SelectTrigger className="mt-2">
+              <SelectTrigger className="mt-2" disabled={true}>
                 <SelectValue placeholder="Selecione" />
               </SelectTrigger>
               <SelectContent>
@@ -855,8 +881,12 @@ export function PredictorForm({
           </div>
         </div>
 
-        <Button type="submit" className="w-full bg-[#4538FF] hover:bg-[#372ccc] text-white" disabled={isLoading}>
-          {isLoading ? "Processando..." : "Fazer Predição"}
+        <Button 
+          type="submit" 
+          className="w-full bg-[#4538FF] hover:bg-[#372ccc] text-white" 
+          disabled={isLoading || selectedProfile !== demoProfileData.id}
+        >
+          {isLoading ? "Processando..." : selectedProfile === demoProfileData.id ? "Ver Demonstração" : "Selecione o Perfil de Demonstração"}
         </Button>
       </form>
     </TooltipProvider>
